@@ -139,6 +139,44 @@ nothing; they are counted, and the shortfall to other gas users is reported, not
 Not yet represented: storage running down over a winter (Iona holds about 24 PJ, less than 90
 days at its 570 TJ/day withdrawal rate).
 
+## Minimum synchronous generation (added in v0.4)
+
+v0.3 dispatched gas on cost alone, so with the final workbook fleet southern gas-powered
+generation burnt only 1.4 PJ a year and the GSOO limit almost never bound. In practice some gas
+runs for system strength whatever its cost. v0.4 adds the best-documented case:
+
+* **South Australia:** AEMO keeps at least two large synchronous generators online ("Reduction
+  of Minimum Synchronous Generators in South Australia", August 2025). Studies found one unit
+  workable in favourable conditions, but a December 2025 review prepared for the AER records the
+  two-unit limit as not yet relaxed, so the model keeps two. With Torrens Island B and Osborne
+  gone by 2028-29, the eligible units are Pelican Point's gas turbines and Quarantine 5.
+* **Representation:** a floor on the combined output of Pelican Point and Quarantine, 120 MW
+  (two Pelican Point gas turbines at their 60 MW minimum stable level), capped each hour at what
+  those stations can produce after breakdowns. It is a lower bound: AEMO's combination tables
+  are more detailed, directed units often run above minimum, and AEMO also directs units for
+  islanding risk and ramping. The floor alone adds about 1 TWh of South Australian gas
+  generation and 10 PJ of gas a year.
+* **Not represented:** system strength in NSW, VIC and QLD (assumed met by coal, hydro and the
+  synchronous condensers being built), network support for local areas, and commercial reasons
+  for running gas (take-or-pay contracts, hedging).
+
+## Why some weather years are worse (`nemmodel diagnose`)
+
+Annual energy is the same in every weather year (AEMO scales the traces), so the difference
+between years is timing. For each year, `weather_drivers` measures the southern winter
+(May-August, NSW + VIC + SA + TAS) from the inputs alone: average and worst-week wind, and the
+worst 3-day and 7-day averages of residual demand (demand minus wind and solar output at the
+fleet's capacities), which is what coal, gas, hydro, storage and imports from Queensland must
+cover. The worst 3-day residual demand tracks unserved energy across years far better than
+average winter wind. `hourly_detail` then re-runs the worst outage draw of the worst year hourly
+to show which limits bind in the largest shortfall.
+
+*Checked and ruled out:* the largest shortfalls fall at the edges of the financial year (early
+July 2028, late June 2029), where the water plan holds Tasmania and Snowy at their 50 % start
+and end level. Letting the plan choose the level at the year boundary instead (end equal to
+start, any level) changed the largest 2018 case (v0.3 set-up) from 267 to 262 GWh, so the
+year-end level is not what causes it.
+
 ## Results in v0.3 and what they say about the model
 
 With the final workbook fleet, the base case burns only 1.4 PJ of southern gas for power in a
