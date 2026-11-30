@@ -138,7 +138,7 @@ limitations are recorded in [`docs/design_notes.md`](docs/design_notes.md).
 | Historical weather, Melbourne | Open-Meteo Historical Weather API (ERA5 reanalysis) | Hourly | Same |
 
 Data is not committed to this repository. It is downloaded from the original sources and cached
-locally as parquet (see *Quick start*).
+locally as parquet (see [docs/reproduce.md](docs/reproduce.md)).
 
 ### What the data looks like
 
@@ -161,73 +161,13 @@ Demand is far better behaved: a single peak around 4,300–4,400 MW with a right
 Figures cover 1 Jan 2023 – 31 Oct 2026 (403,200 five-minute intervals) and are regenerated with
 `uv run nemspike figures`.
 
-## Quick start
+## Reproduce
 
-```bash
-uv sync --extra dev
-```
-
-```bash
-uv run nemspike fetch-prices
-```
-
-```bash
-uv run nemspike fetch-weather
-```
-
-```bash
-uv run nemspike backtest --models baselines,lgbm_asinh,lgbm_none
-```
-
-The forecast-driven battery needs forecasts at every dispatch horizon (30 minutes to 4 hours in
-30-minute steps, `forecast.dispatch_horizons_minutes` in the config):
-
-```bash
-uv run nemspike backtest --models baselines,lgbm_asinh --horizons dispatch
-```
-
-```bash
-uv run nemspike battery --degradation-costs 0,10,20,40,60
-```
-
-```bash
-uv run nemspike battery-forecast
-```
-
-(Defaults reproduce the headline: learned expected price, offer-curve execution.)
-
-```bash
-uv run nemspike train-final --models lgbm_asinh
-```
-
-```bash
-uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
-```
-
-```bash
-uv run pytest
-```
-
-```bash
-uv run ruff check .
-```
-
-See `docs/design_notes.md` for design decisions and limitations.
-
-### Saved results
-
-- `reports/metrics/<stage>/`: metric tables for every model (pooled and per fold), as CSV.
-- `results/predictions/dev/`: compact out-of-sample predictions of the default model
-  (`lgbm_asinh`) for every development-fold origin, written by
-  `uv run nemspike snapshot-predictions`. Only the 30-minute and 4-hour horizons are committed so
-  far, so forecast metrics at those horizons can be recomputed without re-training.
-- `uv run nemspike battery-forecast` reads the full predictions under `artefacts/` if present and
-  otherwise these snapshots, for all eight dispatch horizons. Until the six intermediate
-  snapshots are committed it therefore needs the two `backtest` commands above; it also always
-  needs the AEMO prices (`fetch-prices`), which are not committed.
-- `battery_summary_forecast_deg40.csv` includes the bootstrap 95 % intervals quoted above:
-  `capture_vs_perfect_ci_*` and the `net_vs_naive_time_of_day*` columns (total, share of days
-  ahead and median daily gap against the naive schedule).
+Data is downloaded from AEMO and Open-Meteo by the code (`fetch-prices`, `fetch-weather`), then
+one command runs each stage (backtest, battery, final training). Folds, seeds and model
+versions are fixed and tracked in MLflow, out-of-sample predictions are committed, and the tests
+need no downloads. Steps and saved outputs: [docs/reproduce.md](docs/reproduce.md); design
+decisions: [docs/design_notes.md](docs/design_notes.md).
 
 ## Data attribution and licences
 
