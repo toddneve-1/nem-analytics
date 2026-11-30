@@ -1,5 +1,7 @@
 # NEM VIC1 price spike forecasting with battery dispatch evaluation
 
+Interactive version of the findings: [project site](https://toddneve-1.github.io/nem-analytics/price-spike.html).
+
 I built this project to develop a working knowledge of National Electricity Market (NEM) price
 dynamics, dispatch and battery energy storage (BESS) operations, using public data and the kind of
 tooling an energy trading desk uses.

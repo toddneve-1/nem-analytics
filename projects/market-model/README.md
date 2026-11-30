@@ -1,5 +1,7 @@
 # NEM market and reliability model
 
+Interactive version of the findings: [project site](https://toddneve-1.github.io/nem-analytics/market-model.html).
+
 A simplified five-region model of the National Electricity Market (NEM) in
 [PyPSA](https://pypsa.org/), solved with the open-source [HiGHS](https://highs.dev/) solver. It
 asks an ESOO-style question for **FY2028-29**: with the existing, committed and anticipated

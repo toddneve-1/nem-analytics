@@ -3,6 +3,9 @@
 Projects on Australia's National Electricity Market (NEM), built with public data from AEMO and
 open-source tools. Each project is self-contained, with its own README, tests and design notes.
 
+**Project site, findings first with interactive charts:
+<https://toddneve-1.github.io/nem-analytics/>**
+
 | Project | What it does | Status |
 |---|---|---|
 | [Price spike forecasting and battery dispatch](projects/price-spike-forecast/) | Probabilistic 5-minute price forecasts for Victoria (LightGBM quantiles and a spike classifier) and a battery that bids on them; walk-forward evaluation with bootstrap intervals | Development results complete; final holdout pending |
