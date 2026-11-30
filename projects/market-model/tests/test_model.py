@@ -371,3 +371,30 @@ def test_minimum_synchronous_floor(cfg, tiny):
     assert np.allclose(gas.iloc[:24], 200, atol=1e-6)
     assert np.allclose(gas.iloc[24:], 150, atol=1e-6)
     assert n.generators_t.p["NSW1 unserved"].sum() < 1e-6
+
+
+def test_shortfall_events_join_short_gaps():
+    from nemmodel.diagnostics import shortfall_events
+
+    idx = pd.date_range("2028-07-01", periods=48, freq="h")
+    h = pd.DataFrame(0.0, index=idx, columns=["unserved_NSW1_mw", "unserved_SA1_mw"])
+    h.iloc[2:5, 0] = 100.0  # event 1: hours 2-4 ...
+    h.iloc[7, 1] = 50.0  # ... joined across a 2-hour gap
+    h.iloc[30:32, 0] = 1000.0  # event 2
+    ev = shortfall_events(h, gap_hours=6)
+    assert len(ev) == 2
+    first = ev.iloc[0]  # largest first
+    assert first["hours"] == 2 and first["unserved_gwh"] == pytest.approx(2.0)
+    assert ev.iloc[1]["hours"] == 4 and ev.iloc[1]["start"] == idx[2]
+
+
+def test_unserved_by_year_weights_poe():
+    from nemmodel.diagnostics import unserved_by_year
+    from nemmodel.network import REGIONS
+
+    rows = []
+    for poe, mwh in (("POE10", 1000.0), ("POE50", 0.0)):
+        for s in (0, 1):
+            uns = {f"unserved_mwh_{r}": (mwh if r == "SA1" else 0.0) for r in REGIONS}
+            rows.append({"case": "c", "poe": poe, "reference_year": 2018, "sample": s, **uns})
+    assert unserved_by_year(pd.DataFrame(rows), "c").loc[2018] == pytest.approx(0.304)

@@ -92,10 +92,25 @@ def run_one(
     sample: int | None,
     gas_cap: float | pd.Series | dict | None,
 ) -> dict:
-    """Dispatch one year with one weather year. ``sample`` None means no forced outages.
+    """Dispatch one year with one weather year and summarise it. ``sample`` None means no
+    forced outages.
 
     Outage draws use common random numbers: draw ``sample`` of weather year ``reference_year``
     is the same in every scenario."""
+    n = dispatch(data, cfg, case, poe, reference_year, sample, gas_cap)
+    return summarise(n, cfg, case, poe, reference_year, sample)
+
+
+def dispatch(
+    data: Data,
+    cfg: dict,
+    case: Case,
+    poe: str,
+    reference_year: int,
+    sample: int | None,
+    gas_cap: float | pd.Series | dict | None,
+):
+    """The solved network for one year (see ``run_one``)."""
     units = fleet(data.units, case.coal, cfg)
     dem = demand_for(data, poe, reference_year)
     vre_cf = data.weather[reference_year][1]
@@ -111,7 +126,10 @@ def run_one(
         cap = gas_cap[reference_year] if isinstance(gas_cap, dict) else gas_cap
         gas = GasConstraint(g["southern_regions"], g["constraint_months"], cap)
     solve(n, cfg, gas)
+    return n
 
+
+def summarise(n, cfg: dict, case: Case, poe: str, reference_year: int, sample: int | None) -> dict:
     gen = n.generators_t.p.T.groupby(n.generators["carrier"]).sum().T.sum()
     sto = n.storage_units_t.p.clip(lower=0).T.groupby(n.storage_units["carrier"]).sum().T.sum()
     unserved = n.generators_t.p[[f"{r} unserved" for r in REGIONS]].set_axis(REGIONS, axis=1)

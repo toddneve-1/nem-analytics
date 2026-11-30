@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -89,6 +90,65 @@ def figures(results: Path = ROOT / "results") -> None:
     from nemmodel.figures import draw_all
 
     draw_all(ROOT, results)
+
+
+@app.command()
+def diagnose(
+    case: str = "coal-early_gas-tight",
+    years: Annotated[
+        list[int] | None, typer.Option(help="Weather years to re-run hourly (default: worst)")
+    ] = None,
+    poe: str = "POE50",
+    results: Path = ROOT / "results",
+) -> None:
+    """Why some weather years are worse: weather measures for every year against unserved
+    energy, and an hourly re-run of the worst outage draw in the chosen years."""
+    import pandas as pd
+
+    from nemmodel.diagnostics import (
+        hourly_detail,
+        shortfall_events,
+        unserved_by_year,
+        weather_drivers,  # fmt: off
+    )
+    from nemmodel.figures import drivers_chart, event_chart
+    from nemmodel.study import Case, load_config, load_data, tight_gas_cap
+
+    logging.disable(logging.WARNING)
+    cfg = load_config(ROOT / "config" / "assumptions.yaml")
+    data = load_data(ROOT, cfg)
+    runs = pd.read_csv(results / "runs.csv")
+    drivers = weather_drivers(data, cfg)
+    for c in runs["case"].unique():
+        drivers[f"unserved_gwh_{c}"] = unserved_by_year(runs, c)
+    out = results / "diagnostics"
+    out.mkdir(parents=True, exist_ok=True)
+    drivers.to_csv(out / "weather_drivers.csv")
+    figs = ROOT / "docs" / "figures"
+    drivers_chart(drivers, figs / "unserved_by_weather_year.png")
+    typer.echo(drivers.round(3).to_string())
+
+    coal, gas = case.removeprefix("coal-").split("_gas-")
+    years = years or [int(drivers[f"unserved_gwh_{case}"].idxmax())]
+    cap = tight_gas_cap(ROOT, cfg, data, out) if gas == "tight" else None
+    total = runs.filter(like="unserved_mwh_").sum(axis=1)
+    for y in years:
+        mine = (runs["case"] == case) & (runs["poe"] == poe) & (runs["reference_year"] == y)
+        sample = int(runs.loc[total[mine].idxmax(), "sample"])
+        hourly = hourly_detail(data, cfg, Case(coal, gas), poe, y, sample, cap)
+        stem = f"{case}_{poe}_{y}_s{sample}"
+        hourly.to_parquet(out / f"hourly_{stem}.parquet")
+        events = shortfall_events(hourly)
+        events.to_csv(out / f"events_{stem}.csv", index=False)
+        typer.echo(f"\n{stem}\n{events.head(10).to_string(index=False)}")
+        if len(events):
+            e = events.iloc[0]
+            start = e["start"].floor("D") - pd.Timedelta(days=4)
+            end = e["end"].ceil("D") + pd.Timedelta(days=3)
+            event_chart(hourly, start, end,
+                        f"Largest shortfall, {y} weather ({poe[:3]} {poe[3:]} %, outage draw "
+                        f"{sample}): {e['unserved_gwh']:.0f} GWh over {e['hours']} hours",
+                        figs / f"shortfall_{y}.png")  # fmt: off
 
 
 if __name__ == "__main__":

@@ -119,3 +119,67 @@ def draw_all(root: Path, results: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     eue_chart(pd.read_csv(results / "eue.csv"), cfg, out / "eue_by_region.png")
     samples_chart(pd.read_csv(results / "runs.csv"), out / "unserved_by_sample.png")
+
+
+def drivers_chart(drivers: pd.DataFrame, path: Path) -> None:
+    """Unserved energy by weather year against the worst 3-day southern residual demand."""
+    fig, ax = plt.subplots(figsize=(9, 4.6), dpi=200)
+    x = drivers["worst_3day_residual_gw"]
+    for case in ("coal-early_gas-unconstrained", "coal-early_gas-tight"):
+        y = drivers[f"unserved_gwh_{case}"]
+        ax.scatter(x, y, s=46, color=COLOURS[case], edgecolor="white", linewidth=1.5,
+                   label=LABELS[case], zorder=3)  # fmt: off
+    tight = drivers["unserved_gwh_coal-early_gas-tight"]
+    for year, xi, yi in zip(drivers.index, x, tight, strict=True):
+        ax.annotate(str(year), (xi, yi), xytext=(5, 4), textcoords="offset points",
+                    fontsize=7, color=MUTED)  # fmt: off
+    ax.set_xlabel("Worst 3-day average of southern demand minus wind and solar, May-August (GW)",
+                  color=TEXT)  # fmt: off
+    ax.set_ylabel("Unserved energy, NEM (GWh)", color=TEXT)
+    ax.set_title("Unserved energy by weather year: the worst few days matter, not the average",
+                 color=TEXT, loc="left", fontsize=11)  # fmt: off
+    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    _style(ax)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def event_chart(hourly: pd.DataFrame, start, end, title: str, path: Path) -> None:
+    """Southern supply and demand through a shortfall, with storage levels below."""
+    h = hourly.loc[start:end]
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(9, 6.2), dpi=200, sharex=True,
+                                      gridspec_kw={"height_ratios": [2.2, 1]})  # fmt: off
+    gw = h / 1000
+    unserved = gw.filter(like="unserved_").sum(axis=1)
+    lines = [
+        ("demand_mw", "Demand", TEXT, "-"),
+        ("coal_mw", "Coal", "#7a7a7a", "-"),
+        ("gas_mw", "Gas", COLOURS["coal-workbook_gas-tight"], "-"),
+        ("wind_mw", "Wind", COLOURS["coal-workbook_gas-unconstrained"], "-"),
+        ("solar_mw", "Solar", COLOURS["coal-early_gas-tight"], "-"),
+        ("hydro_storage_mw", "Hydro and storage", COLOURS["coal-early_gas-unconstrained"], "-"),
+    ]
+    for col, label, colour, style in lines:
+        top.plot(gw.index, gw[col], color=colour, linewidth=1.6, linestyle=style, label=label)
+    top.fill_between(gw.index, 0, unserved, color="#d63b3b", alpha=0.35, linewidth=0,
+                     label="Unserved energy")  # fmt: off
+    top.set_ylabel("GW, NSW + VIC + SA + TAS", color=TEXT)
+    top.set_title(title, color=TEXT, loc="left", fontsize=11)
+    top.legend(frameon=False, fontsize=7, ncol=4, loc="upper left")
+    top.set_ylim(bottom=0)
+    _style(top)
+    levels = [c for c in h.columns if c.startswith("level_")] + ["battery_level"]
+    palette = [COLOURS["coal-workbook_gas-unconstrained"], COLOURS["coal-early_gas-unconstrained"],
+               COLOURS["coal-early_gas-tight"], MUTED]  # fmt: off
+    for col, colour in zip(levels, palette, strict=False):
+        name = col.removeprefix("level_").replace("battery_level", "Batteries (all regions)")
+        bottom.plot(h.index, h[col] * 100, color=colour, linewidth=1.6, label=name)
+    bottom.set_ylabel("Storage level (%)", color=TEXT)
+    bottom.set_ylim(0, 100)
+    bottom.legend(frameon=False, fontsize=7, ncol=4, loc="upper left")
+    _style(bottom)
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
