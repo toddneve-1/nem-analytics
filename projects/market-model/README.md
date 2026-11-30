@@ -10,14 +10,16 @@ Inputs come from AEMO's ISP *Inputs, Assumptions and Scenarios Report* (IASR) wo
 demand, wind and solar traces. They are parsed into versioned tables committed in
 [`inputs/`](inputs/).
 
-**Status: v0.3.** Every element of the assessment is present, each in simplified form; the
-simplifications are listed below. v0.3 moves to the final 2026 ISP workbook (v7.8), closes
-Eraring on 30 April 2029, runs 13 weather years instead of one, and replaces the illustrative
-gas cap with a southern winter gas balance built from the 2026 GSOO. See
+**Status: v0.4.** Every element of the assessment is present, each in simplified form; the
+simplifications are listed below. v0.3 moved to the final 2026 ISP workbook (v7.8), closed
+Eraring on 30 April 2029, ran 13 weather years instead of one, and replaced the illustrative
+gas cap with a southern winter gas balance built from the 2026 GSOO. v0.4 adds South
+Australia's minimum synchronous generation requirement and an analysis of why some weather
+years are worse than others. See
 [docs/design_notes.md](docs/design_notes.md) for the reasons behind each choice, and
 [docs/data_needed.md](docs/data_needed.md) for the data sources.
 
-## Results (v0.3)
+## Results (v0.4)
 
 ![Expected unserved energy by region and scenario](docs/figures/eue_by_region.png)
 
@@ -28,9 +30,9 @@ unserved energy.
 | Region | Workbook coal, gas unconstrained | Workbook coal, winter gas limited (GSOO) | Early coal exit, gas unconstrained | Early coal exit, winter gas limited (GSOO) |
 |---|---|---|---|---|
 | QLD1 | 0 (0) | 0 (0) | 0.0000002 (1) | 0.000017 (1) |
-| NSW1 | 0 (0) | 0 (0) | **0.0057** (10) | **0.043** (17) |
-| VIC1 | 0 (0) | 0 (0) | 0 (0) | **0.0023** (2) |
-| SA1 | 0 (0) | 0 (0) | 0.0015 (4) | **0.28** (15) |
+| NSW1 | 0 (0) | 0 (0) | **0.0057** (11) | **0.043** (17) |
+| VIC1 | 0 (0) | 0 (0) | 0 (0) | **0.0024** (2) |
+| SA1 | 0 (0) | 0 (0) | 0.0012 (3) | **0.28** (15) |
 | TAS1 | 0 (0) | 0 (0) | 0 (0) | 0 (0) |
 
 Bold: above the reliability standard. Full results: [`results/eue.csv`](results/eue.csv) and,
@@ -45,26 +47,70 @@ Planning on expected conditions instead is the next change (see Assumptions).
 1. **Workbook coal: within the standard, with or without the GSOO gas limit.** No region has
    unserved energy in any of the 52 runs per scenario. With the final workbook's fleet (Eraring
    until April 2029, 5.9 GW more batteries than the draft), coal and storage carry winter and
-   gas-powered generation rarely runs: the busiest winter day burns 240 TJ on average across
-   runs, against at least 588 TJ/day available to power stations under the GSOO balance. The
-   unconstrained busiest day exceeds that in only 5 of 52 runs.
-2. **Early coal exit alone pushes NSW above the standard** (0.0057 %, unserved energy in 10 of
-   26 weather-year and outage-draw combinations); SA is just inside it. Gas fills most of the gap: southern gas burn
-   rises from 1.4 PJ to 130 PJ a year, and the busiest winter day to 1,290 TJ on average
-   (up to 1,690 TJ), above the top of the GSOO's 700–1,200 TJ/day range.
+   gas-powered generation runs little beyond South Australia's minimum requirement: the
+   busiest winter day burns 240 TJ on average across runs, against at least 588 TJ/day
+   available to power stations under the GSOO balance. The unconstrained busiest day exceeds
+   that in only 5 of 52 runs.
+2. **Early coal exit alone pushes NSW above the standard** (0.0057 %, unserved energy in 11 of
+   26 weather-year and outage-draw combinations); SA is just inside it. Gas fills most of the
+   gap: southern gas burn rises from 9 PJ to 133 PJ a year, and the busiest winter day to
+   1,290 TJ on average (up to 1,680 TJ), above the top of the GSOO's 700–1,200 TJ/day range.
 3. **The two risks compound.** Gas that is not needed with the workbook's coal becomes
-   essential once coal exits early. With both, NSW reaches 0.043 % (7.6 times the early-exit
-   case alone), SA 0.28 % (190 times) and VIC moves above the standard. The gas limit on its own
+   essential once coal exits early. With both, NSW reaches 0.043 % (7.5 times the early-exit
+   case alone), SA 0.28 % (250 times) and VIC moves above the standard. The gas limit on its own
    does nothing; coal exit on its own is a modest breach; together they are a large one. That
    interaction is what an integrated gas–electricity assessment exists to catch.
 4. **The weather year matters as much as the scenario.** In the combined case, NEM-wide
    unserved energy ranges from 0 (2016, 2021, 2023 weather) to 240 GWh (2018 weather), averaged
    over outage draws and POE levels. One weather year, as in v0.2, can miss or overstate the
-   risk.
+   risk. The next section shows what makes a year bad.
+5. **South Australia's minimum gas running barely changes reliability.** Keeping two large
+   synchronous units online in SA raises southern gas burnt for power in the base case from
+   1.4 to 9.1 PJ a year, but EUE moves by less than 5 % in every case except early-exit SA,
+   which falls slightly. The requirement is about 20 TJ/day, small next to the busiest days.
 
 ![Unserved energy in each run](docs/figures/unserved_by_sample.png)
 
-**What changed from v0.2.** v0.2 used the draft workbook, one weather year (2018) and an
+### Why some weather years are worse
+
+Every weather year has the same annual demand (AEMO scales the traces), so what separates a
+bad year from a mild one is timing. `nemmodel diagnose` measures each year's southern winter
+(NSW, VIC, SA, TAS, May to August) from the inputs alone, then re-runs the worst year hour by
+hour.
+
+![Unserved energy by weather year against the worst 3-day residual demand](docs/figures/unserved_by_weather_year.png)
+
+* **The worst few days decide the year, not the winter average.** Residual demand is southern
+  demand minus wind and solar output: what coal, gas, hydro, storage and imports from
+  Queensland must cover. Across the 13 years, unserved energy in the combined case follows the
+  worst 3-day average of residual demand (rank correlation 0.75) and the worst week of wind
+  (−0.60), but hardly the average winter wind (−0.08). Six years have 80–240 GWh; the other
+  seven have under 15 GWh.
+* **Gas fuel is what runs out.** Without the gas limit the same years have far less unserved
+  energy (2011: 39 GWh, the rest under 3 GWh, 2018: none), so generating capacity is mostly
+  enough; the fuel to run it is not.
+
+![Southern supply and demand through the largest 2018 shortfall](docs/figures/shortfall_2018.png)
+
+**The largest shortfall: late June, 2018 weather.** In one outage draw, 190 GWh goes unserved
+over 52 hours from 26 to 28 June. Through those hours, on average across NSW, VIC, SA and TAS:
+
+* demand is 21 GW and wind 1.7 GW (about 12 % of capacity), with little solar in midwinter;
+* the remaining coal runs flat out at 3.6 GW;
+* gas is held at about 3 GW by the GSOO daily allowance;
+* hydro and storage supply 6.9 GW, and batteries are empty each evening;
+* imports from Queensland sit at the 1,650 MW limit.
+
+The shortfall falls mostly on SA (108 GWh), then NSW (58) and VIC (24); how it is shared
+between neighbouring regions is arbitrary in a model that only minimises total unserved energy.
+The worst events fall at the edges of the financial year, where the water plan holds Tasmania
+and Snowy at their 50 % starting level; letting the plan choose that level changed this case
+by 2 %, so the boundary is not the cause.
+
+**What changed in v0.4.** The South Australian minimum synchronous generation floor
+(finding 5); every other input is the same as v0.3.
+
+**What changed from v0.2 to v0.3.** v0.2 used the draft workbook, one weather year (2018) and an
 illustrative cap of 195 TJ/day. v0.3's results are lower in every stressed case:
 
 | Change | Effect |
@@ -103,19 +149,20 @@ replication of it.
 | Quantity | This model | Published | Source |
 |---|---|---|---|
 | Gas available to southern power stations, winter 2029 1-in-2 peak day | About 590 TJ/day (the balance's minimum, cold days) | Derived from GSOO production, northern supply, storage and non-power demand | [`config/gas_balance.yaml`](config/gas_balance.yaml) |
-| Busiest winter day, southern gas-powered generation, workbook coal | 240 TJ/day (mean across runs; up to 660) | 700 to 1,200 TJ/day historically (2025 GSOO) | [2025 GSOO webinar](https://www.aemo.com.au/-/media/files/gas/national_planning_and_forecasting/gsoo/2025/2025-gsoo-webinar-presentation.pdf) |
+| Busiest winter day, southern gas-powered generation, workbook coal | 240 TJ/day (mean across runs; up to 670) | 700 to 1,200 TJ/day historically (2025 GSOO) | [2025 GSOO webinar](https://www.aemo.com.au/-/media/files/gas/national_planning_and_forecasting/gsoo/2025/2025-gsoo-webinar-presentation.pdf) |
 | Timing of southern peak-day gas risk | Winter 2028 and June 2029 modelled | Peak-day shortfall risk from 2029 | [2026 GSOO](https://www.aemo.com.au/-/media/files/gas/national_planning_and_forecasting/gsoo/2026/2026-gas-statement-of-opportunities.pdf) |
 
 **The model under-runs gas.** Its base case burns far less gas for power than the NEM does
 today. Dispatch is by short-run cost alone, with perfect foresight and no network limits inside
-regions, so coal, storage and hydro displace gas wherever they can. In practice gas runs for
-system strength, network support, contracts and forecast uncertainty. This is the main reason
+regions, so coal, storage and hydro displace gas wherever they can. v0.4 adds South Australia's
+system strength requirement (9 PJ a year instead of 1.4), but in practice gas also runs for
+system strength elsewhere, network support, contracts and forecast uncertainty. This is the main reason
 the workbook-coal gas limit does not bind here; a model that ran gas more would find the GSOO
 limit tighter.
 
 ## Method
 
-| Element | Representation (v0.3) |
+| Element | Representation (v0.4) |
 |---|---|
 | Regions | QLD1, NSW1, VIC1, SA1, TAS1, one bus each |
 | Interconnectors | Seven inter-regional flow paths with seasonal forward and reverse limits (notional transfer limits plus uplifts from committed network projects); no losses |
@@ -128,6 +175,7 @@ limit tighter.
 | Hydro | Tasmania and Snowy as seasonal storage: Tasmanian monthly inflows (GWh) from the workbook for the weather year, Snowy's monthly pattern from the workbook scaled to an assumed 13 % capacity factor; storage 14,400 GWh (Tasmania) and one year's output (Snowy), starting and ending the year half full, never below 20 %. Smaller schemes: flat inflow, weekly storage |
 | Dispatch | Two stages: a whole-year solve plans Tasmanian and Snowy storage; weekly windows then dispatch, with batteries and pumped hydro returning to their starting level each week |
 | Outages | Monte Carlo, unit by unit: two-state Markov chains for full and partial forced outages, from workbook rates and repair times; 2 draws per weather year and POE level (26 per POE level per scenario), with the same draws in every scenario |
+| System strength | South Australia: Pelican Point and Quarantine together produce at least 120 MW at all times (two large synchronous units at minimum stable level, AEMO's current requirement), reduced when breakdowns leave less available. Other regions: not modelled |
 | Reliability | EUE = 0.304 × (10 % POE) + 0.696 × (50 % POE), as % of regional annual energy, against the 0.002 % standard |
 | Gas | Daily cap on gas burnt by NSW, VIC, SA and TAS gas-powered generation in June to August (limited-gas cases), from the 2026 GSOO southern balance: production + northern supply + storage withdrawal − demand excluding power generation, with colder days leaving less for power stations ([sources](config/gas_balance.yaml)) |
 
@@ -159,6 +207,8 @@ reliability.
   Tasmanian inflows but not storage sizes or operating rules).
 * **Gas under-runs.** Dispatch by short-run cost alone leaves gas-powered generation far below
   what the NEM burns today (see the GSOO sense-check), so gas limits bite less than they would.
+  South Australia's minimum is a lower bound (two units at minimum output; directed units
+  often run higher), and system strength in NSW, VIC and QLD is not modelled.
   Scenario comparisons are more reliable than absolute levels, because every scenario uses the
   same weather years and outage draws.
 * **Gas balance from charts and interpolation:** several GSOO figures are read from charts

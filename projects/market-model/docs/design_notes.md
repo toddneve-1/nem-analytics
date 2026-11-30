@@ -154,8 +154,9 @@ runs for system strength whatever its cost. v0.4 adds the best-documented case:
   (two Pelican Point gas turbines at their 60 MW minimum stable level), capped each hour at what
   those stations can produce after breakdowns. It is a lower bound: AEMO's combination tables
   are more detailed, directed units often run above minimum, and AEMO also directs units for
-  islanding risk and ramping. The floor alone adds about 1 TWh of South Australian gas
-  generation and 10 PJ of gas a year.
+  islanding risk and ramping. Across the v0.4 study the floor adds about 1 TWh of South
+  Australian combined-cycle generation a year and raises southern gas burnt for power in the
+  workbook-coal cases from 1.4 to 9.1 PJ, while expected unserved energy barely changes.
 * **Not represented:** system strength in NSW, VIC and QLD (assumed met by coal, hydro and the
   synchronous condensers being built), network support for local areas, and commercial reasons
   for running gas (take-or-pay contracts, hedging).
@@ -177,14 +178,27 @@ and end level. Letting the plan choose the level at the year boundary instead (e
 start, any level) changed the largest 2018 case (v0.3 set-up) from 267 to 262 GWh, so the
 year-end level is not what causes it.
 
-## Results in v0.3 and what they say about the model
+## Results in v0.3 and v0.4, and what they say about the model
 
 With the final workbook fleet, the base case burns only 1.4 PJ of southern gas for power in a
 year and the GSOO limit almost never binds. The real NEM burns far more: gas runs for system
 strength, network support and contracts, none of which a short-run-cost dispatch represents.
 So the gas limit is understated in the workbook-coal cases; the early-exit cases, where gas is
-needed for energy, are the informative ones. A minimum gas running requirement by region (for
-example from AEMO's system strength requirements) would be the natural next refinement.
+needed for energy, are the informative ones. v0.4 adds the South Australian minimum
+synchronous generation floor (above), the best-documented must-run gas. It lifts base-case gas
+burn from 1.4 to 9.1 PJ a year but leaves the busiest winter day almost unchanged (about
+240 TJ on average): the floor itself is only about 20 TJ/day. EUE changes little: under 1 % for
+NSW and SA in the combined case and 4 % for VIC, while SA in the early-exit case falls from
+0.0015 % to 0.0012 % (unserved energy in 3 draws instead of 4). The floor matters more for gas
+volumes than for reliability; a fuller treatment (NSW and VIC system strength, network support,
+contracts) would add more.
+
+In the combined case the weather years split into two groups: six years (2011, 2015, 2017,
+2018, 2019, 2022) with 80-240 GWh of unserved energy and seven with under 15 GWh. The rank
+correlation with the worst 3-day residual demand is 0.75; with average winter wind it is
+-0.08. Without the gas limit the same years have far less (2011: 39 GWh, the others under
+3 GWh, 2018: 0), so in the bad years it is mostly gas fuel, not generating capacity, that runs
+out.
 
 ## Parallel runs
 
