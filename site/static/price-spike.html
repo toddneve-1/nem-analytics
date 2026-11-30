@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price spike forecasting</title>
+<meta name="description" content="Probabilistic 5-minute price forecasts for Victoria and a battery that bids on them, evaluated walk-forward over ten quarters.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="common.js"></script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="./">NEM analytics</a>
+    <nav>
+      <a href="market-model.html">Reliability model</a>
+      <a href="price-spike.html" aria-current="page">Price forecasting</a>
+      <a href="https://github.com/toddneve-1/nem-analytics">GitHub</a>
+      <button class="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="eyebrow">Price spike forecasting and battery dispatch · Victoria</p>
+  <h1>Can price forecasts make a grid battery more money than a fixed daily routine?</h1>
+  <div class="prose">
+    <p class="lede">Yes, by about a fifth. A battery bidding on probabilistic price forecasts earned
+      ${{ps_ahead_m}} million more than a fixed charge-at-midday, discharge-in-the-evening schedule over
+      {{ps_days}} days, and was ahead on {{ps_days_ahead}} % of them.</p>
+    <p class="muted small">Five-minute spot prices in Victoria are forecast 30 minutes to 4 hours ahead as a range
+      (10th to 99th percentiles) and a probability of exceeding $300/MWh, with LightGBM. A hypothetical
+      100 MW / 200 MWh battery then trades on them. Everything is evaluated walk-forward over ten quarters
+      (January 2024 to June 2026); July to October 2026 is held back, untouched, as a final test.</p>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="value">{{ps_mae_gain_4h}}<span class="unit">%</span></div><div class="label">Lower typical error than the best simple baseline, 4 hours ahead</div></div>
+    <div class="tile"><div class="value">{{ps_capture}}<span class="unit">%</span></div><div class="label">Of the perfect-foresight maximum captured by the forecast-driven battery (naive schedule: {{ps_capture_naive}} %)</div></div>
+    <div class="tile"><div class="value">+${{ps_ahead_m}}<span class="unit">m</span></div><div class="label">Net revenue ahead of the naive schedule over {{ps_days}} days</div></div>
+    <div class="tile"><div class="value">{{ps_days_ahead}}<span class="unit">%</span></div><div class="label">Of days on which the forecast-driven battery beats the naive schedule</div></div>
+  </div>
+
+  <figure class="chart">
+    <h3>The forecast-driven battery pulls ahead of the naive schedule</h3>
+    <p class="sub">Cumulative net revenue after a $40/MWh wear cost, 100 MW / 200 MWh battery, development period</p>
+    <div class="legend">
+      <span><i style="background:var(--ink)"></i>Perfect foresight (theoretical maximum)</span>
+      <span><i style="background:var(--s1)"></i>Forecast-driven (offer curve)</span>
+      <span><i style="background:var(--s2)"></i>Naive daily schedule</span>
+    </div>
+    <div class="plot" id="battery-chart"></div>
+    <figcaption>Price taker, energy arbitrage only, 90 % round-trip efficiency. The forecast-driven battery plans the
+      next 4 hours on the forecast expected price every 5 minutes and responds to the price that actually clears,
+      as a pre-submitted offer curve would. The steps are extreme-price days: the 5 best days hold 30 % of
+      perfect-foresight revenue. Hover for each day.</figcaption>
+    <div id="battery-table"></div>
+  </figure>
+
+  <h2>Findings</h2>
+  <ol class="findings prose">
+    <li><strong>4 hours ahead, the model clearly earns its keep:</strong> typical error {{ps_mae_gain_4h}} % lower than
+      the best baseline, and better in all 10 quarters. From 1 hour onwards it wins every quarter at every horizon.</li>
+    <li><strong>30 minutes ahead, "the price stays where it is" is very hard to beat.</strong> The model wins 7 of 10
+      quarters but loses overall, because two volatile quarters dominate the totals.</li>
+    <li><strong>Spike warnings are far better than any baseline:</strong> about 65 times better than random at
+      30 minutes and 30 times at 4 hours.</li>
+    <li><strong>The battery value is in a few extreme days, and that is the main gap.</strong> On the 10 best days the
+      forecast-driven battery captures 47 % of perfect foresight against 54 % for the naive schedule: forecasts
+      under-estimate the biggest spikes.</li>
+  </ol>
+
+  <h2>Forecast skill by horizon</h2>
+  <figure class="chart">
+    <h3>The model's advantage grows with the horizon</h3>
+    <p class="sub">LightGBM against the best simple baseline at each horizon, ten quarters walk-forward</p>
+    <div class="legend">
+      <span><i style="background:var(--s1)"></i>LightGBM</span>
+      <span><i style="background:var(--s2)"></i>Best baseline at each horizon</span>
+    </div>
+    <div class="pair">
+      <div><p class="sub" style="margin:0">Typical error: lower is better</p><div class="plot" id="mae-chart"></div></div>
+      <div><p class="sub" style="margin:0">Spike alarm quality: higher is better</p><div class="plot" id="prauc-chart"></div></div>
+    </div>
+    <figcaption>MAE: mean absolute error of the median forecast. PR-AUC: area under the precision-recall curve for
+      prices above $300/MWh; random guessing scores the spike rate, about 0.009. Baselines: persistence, same time
+      yesterday and last week, and seasonal climatology.</figcaption>
+    <div id="horizon-table"></div>
+  </figure>
+
+  <h2>The data</h2>
+  <div class="prose"><p>Prices have several peaks, not one bell curve: 22 % of intervals are negative (mostly midday
+    solar), most sit between $50 and $130, and 0.8 % exceed $300/MWh, up to $19,070. A single expected price describes
+    this poorly, which is why the models forecast quantiles and a spike probability.</p></div>
+  <figure class="chart">
+    <h3>Victorian 5-minute prices, January 2023 to October 2026</h3>
+    <img src="img/price_distribution.png" alt="Histogram of VIC1 5-minute prices: a peak just above zero, a cluster of negative prices, a broad hump between $50 and $130 and a long right tail." loading="lazy">
+    <figcaption>403,200 five-minute intervals. Source: AEMO aggregated price and demand data.</figcaption>
+  </figure>
+
+  <h2>Limitations</h2>
+  <ul class="prose">
+    <li><strong>Price taker:</strong> the battery does not move the price and earns no frequency control (FCAS)
+      revenue.</li>
+    <li><strong>Simplified physics and grid:</strong> constant efficiency, linear wear cost, no network constraints or
+      loss factors.</li>
+    <li><strong>Ranges are too narrow 4 hours ahead:</strong> 80 % ranges contain the actual price only 73 % of the
+      time, especially in volatile periods.</li>
+    <li><strong>Development results only.</strong> The design is chosen; it will be scored once on the untouched
+      holdout.</li>
+  </ul>
+
+  <div class="links">
+    <a href="https://github.com/toddneve-1/nem-analytics/tree/main/projects/price-spike-forecast">README and code</a>
+    <a href="https://github.com/toddneve-1/nem-analytics/blob/main/projects/price-spike-forecast/docs/design_notes.md">Design notes</a>
+    <a href="https://github.com/toddneve-1/nem-analytics/blob/main/projects/price-spike-forecast/docs/reproduce.md">Reproduce</a>
+    <a href="https://github.com/toddneve-1/nem-analytics/tree/main/projects/price-spike-forecast/reports/metrics/dev">Metrics (CSV)</a>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p>Price and demand data © AEMO, used under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's
+      copyright permissions</a>; not affiliated with or endorsed by AEMO. Weather data by
+      <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), derived from Copernicus ERA5.</p>
+    <p>Built {{built}} from commit <a href="https://github.com/toddneve-1/nem-analytics/commit/{{commit}}">{{commit}}</a>. Code: MIT licence.</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.16/dist/plot.umd.min.js"></script>
+<script src="price-spike.js"></script>
+</body>
+</html>

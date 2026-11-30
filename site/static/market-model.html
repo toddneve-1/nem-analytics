@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEM reliability model</title>
+<meta name="description" content="A five-region PyPSA model of the National Electricity Market for FY2028-29: expected unserved energy under earlier coal exit and tight winter gas, over 13 weather years.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="common.js"></script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="./">NEM analytics</a>
+    <nav>
+      <a href="market-model.html" aria-current="page">Reliability model</a>
+      <a href="price-spike.html">Price forecasting</a>
+      <a href="https://github.com/toddneve-1/nem-analytics">GitHub</a>
+      <button class="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="eyebrow">NEM market and reliability model · v0.4</p>
+  <h1>Is the NEM reliable in 2028-29 if coal closes early and winter gas is tight?</h1>
+  <div class="prose">
+    <p class="lede">With the coal closures AEMO currently expects, yes. If four coal stations close
+      early, NSW falls short of the reliability standard. If southern gas is also limited in winter,
+      the shortfall is far larger, and it lands in a few cold, still weeks.</p>
+    <p class="muted small">A five-region hourly model of the National Electricity Market (NEM) in PyPSA,
+      built from AEMO's 2026 ISP inputs, solved over 13 weather years with random generator
+      breakdowns, and coupled to the 2026 Gas Statement of Opportunities (GSOO).</p>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="value">0</div><div class="label">Unserved energy in every region and run with the coal closures AEMO expects, with or without the gas limit</div></div>
+    <div class="tile bad"><div class="value">{{mm_nsw_early}}<span class="unit">%</span></div><div class="label">NSW expected unserved energy with early coal exit (standard: 0.002 %)</div></div>
+    <div class="tile bad"><div class="value">{{mm_sa_tight}}<span class="unit">%</span></div><div class="label">South Australia with early coal exit and the GSOO winter gas limit</div></div>
+    <div class="tile"><div class="value">{{mm_runs}}</div><div class="label">Year-long hourly runs: 4 scenarios × 13 weather years × 2 demand levels × 2 breakdown draws</div></div>
+  </div>
+
+  <figure class="chart">
+    <h3>Coal exit alone breaches the standard in NSW; with tight gas it is a large breach in three regions</h3>
+    <p class="sub">Expected unserved energy (EUE) by region and scenario, FY2028-29</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--s1)"></i>Workbook coal, gas unconstrained</span>
+      <span><i class="dot" style="background:var(--s2)"></i>Workbook coal, winter gas limited</span>
+      <span><i class="dot" style="background:var(--s3)"></i>Early coal exit, gas unconstrained</span>
+      <span><i class="dot" style="background:var(--s4)"></i>Early coal exit, winter gas limited</span>
+    </div>
+    <div class="plot" id="eue-chart"></div>
+    <figcaption>EUE = 0.304 × (10 % POE demand) + 0.696 × (50 % POE demand), as AEMO weights them, averaged over 13 weather
+      years and two breakdown draws each. Dots in the grey "0" lane have no unserved energy in any run. Hover for values.</figcaption>
+    <div id="eue-table"></div>
+  </figure>
+
+  <h2>Findings</h2>
+  <ol class="findings prose">
+    <li><strong>Workbook coal: within the standard, with or without the GSOO gas limit.</strong> No region has
+      unserved energy in any run. Coal and storage carry winter, and gas-powered generation runs little beyond
+      South Australia's minimum requirement; even the busiest winter day stays well below what the GSOO balance
+      leaves for power stations.</li>
+    <li><strong>Early coal exit alone pushes NSW above the standard</strong> ({{mm_nsw_early}} %). Gas fills most
+      of the gap: southern gas burnt for power rises from {{mm_gas_base_pj}} PJ to {{mm_gas_early_pj}} PJ a year,
+      and the busiest winter day to {{mm_gas_day_early}} TJ on average.</li>
+    <li><strong>The two risks compound.</strong> Gas that is not needed with the workbook's coal becomes essential
+      once coal exits early. With both, NSW reaches {{mm_nsw_tight}} % and South Australia {{mm_sa_tight}} %, and
+      Victoria moves above the standard. Either risk alone is modest; together they are large. That interaction is
+      what an integrated gas–electricity assessment exists to catch.</li>
+    <li><strong>The weather year matters as much as the scenario</strong>, and what makes a year bad is a few days,
+      not the season (below).</li>
+    <li><strong>South Australia's minimum gas running barely changes reliability.</strong> Keeping two large
+      synchronous units online raises gas burnt for power in the base case from 1.4 to 9.1 PJ a year, but EUE
+      moves by less than 5 %.</li>
+  </ol>
+
+  <h2>Gas: what early coal exit asks of it</h2>
+  <div class="prose"><p>Without a gas limit, the model burns whatever gas the cheapest dispatch needs. With the
+    workbook's coal, the busiest winter day almost always fits within what the GSOO balance leaves for power
+    stations even on a cold day; with early coal exit it never does.</p></div>
+  <figure class="chart">
+    <h3>With early coal exit, every run's busiest winter gas day needs more than a cold day leaves for power stations</h3>
+    <p class="sub">Each dot is one year-long run: the most gas southern power stations burn on any June–August day</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--s1)"></i>Workbook coal</span>
+      <span><i class="dot" style="background:var(--s3)"></i>Early coal exit</span>
+    </div>
+    <div class="plot" id="gas-chart"></div>
+    <figcaption>Southern system: NSW, VIC, SA and TAS. The GSOO balance (production, northern supply and storage
+      less non-power demand) leaves power stations about 1,050 TJ/day on an average winter day and 588 TJ/day on the
+      coldest. In the gas-limited scenarios this balance is applied as a daily cap.</figcaption>
+    <div id="gas-table"></div>
+  </figure>
+
+  <h2>Why some weather years are worse</h2>
+  <div class="prose">
+    <p>Every weather year has the same annual demand (AEMO scales the traces), so what separates a bad year from a
+      mild one is timing. Residual demand is southern demand minus wind and solar output: what coal, gas, hydro,
+      storage and imports from Queensland must cover.</p>
+  </div>
+  <figure class="chart">
+    <h3>The worst few days decide the year, not the winter average</h3>
+    <p class="sub">Unserved energy by weather year against that year's worst 3-day stretch of residual demand</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--s3)"></i>Early coal exit, gas unconstrained</span>
+      <span><i class="dot" style="background:var(--s4)"></i>Early coal exit, winter gas limited</span>
+    </div>
+    <div class="plot" id="drivers-chart"></div>
+    <figcaption>Across the 13 years, unserved energy with the gas limit follows the worst 3 days of residual demand
+      (rank correlation 0.75) and the worst week of wind (−0.60), but hardly the average winter wind (−0.08). Without
+      the gas limit the same years have far less: in the bad years it is mostly gas fuel, not generating capacity,
+      that runs out. Weighted over 10 % and 50 % POE demand and averaged over breakdown draws.</figcaption>
+    <div id="drivers-table"></div>
+  </figure>
+
+  <figure class="chart">
+    <h3>The largest shortfall: {{mm_event_gwh}} GWh over {{mm_event_hours}} hours in late June, 2018 weather</h3>
+    <p class="sub">Southern supply and demand, hour by hour (early coal exit, winter gas limited, 50 % POE, one breakdown draw)</p>
+    <div class="legend">
+      <span><i style="background:var(--ink)"></i>Demand</span>
+      <span><i style="background:var(--s3)"></i>Hydro and storage</span>
+      <span><i style="background:var(--coal)"></i>Coal</span>
+      <span><i style="background:var(--s2)"></i>Gas</span>
+      <span><i style="background:var(--s1)"></i>Wind</span>
+      <span><i style="background:var(--s4)"></i>Solar</span>
+      <span><i class="area" style="background:var(--unserved)"></i>Unserved energy</span>
+    </div>
+    <div class="plot" id="event-chart"></div>
+    <div class="legend" style="margin-top:10px">
+      <span><i style="background:var(--s1)"></i>Tasmanian hydro</span>
+      <span><i style="background:var(--s3)"></i>Snowy (NSW side)</span>
+      <span><i style="background:var(--ink)"></i>Batteries (all regions)</span>
+    </div>
+    <div class="plot" id="storage-chart"></div>
+    <figcaption>From 26 to 28 June, wind runs at about 12 % of capacity against 21 GW of demand. The remaining coal is
+      flat out, gas is held at the GSOO daily allowance, batteries are empty each evening and imports from
+      Queensland sit at the 1,650 MW limit. The same draw without the gas limit has no shortfall. Times are market
+      time (AEST).</figcaption>
+    <div id="event-table"></div>
+  </figure>
+
+  <h2>Comparison with AEMO's 2026 ESOO</h2>
+  <div class="prose"><p>For FY2028-29 with committed and anticipated developments, AEMO's 2026 Electricity
+    Statement of Opportunities finds every region within the standard, as does this model's base case.</p></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Region</th><th class="num">2026 ESOO EUE (%)</th><th class="num">This model, base case (%)</th></tr></thead>
+      <tbody>
+        <tr><td>Queensland</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>New South Wales</td><td class="num">0.000002</td><td class="num">0</td></tr>
+        <tr><td>Victoria</td><td class="num">0.00022</td><td class="num">0</td></tr>
+        <tr><td>South Australia</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>Tasmania</td><td class="num">0.0000002</td><td class="num">0</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose"><p class="small muted">The ESOO's small non-zero values come from far more breakdown draws,
+    long-duration outages, network limits inside regions and no perfect foresight; with 26 runs per demand level this
+    model cannot resolve risk that small. It is consistent with the ESOO, not a replication of it.</p></div>
+
+  <h2>Method</h2>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th>Network</th><td>Five regions, one bus each; seven interconnectors with seasonal limits</td></tr>
+        <tr><th>Demand, wind, solar</th><td>Hourly ISP traces, Step Change, 10 % and 50 % POE, weather years 2011–2023</td></tr>
+        <tr><th>Fleet</th><td>610 existing, committed and anticipated units from the final 2026 ISP workbook; Eraring closes 30 April 2029</td></tr>
+        <tr><th>Coal and CCGT</th><td>Minimum stable levels, ramp rates and minimum up/down times (linearised unit commitment)</td></tr>
+        <tr><th>Hydro</th><td>Tasmania and Snowy planned over the whole year, then dispatched week by week</td></tr>
+        <tr><th>Breakdowns</th><td>Unit-by-unit Markov chains from workbook outage rates and repair times</td></tr>
+        <tr><th>Gas</th><td>Daily cap on southern gas for power in June–August, from the 2026 GSOO southern balance</td></tr>
+        <tr><th>System strength</th><td>South Australia: Pelican Point and Quarantine produce at least 120 MW at all times</td></tr>
+        <tr><th>Solver</th><td>PyPSA with HiGHS (open source); about 5 hours for the full study on three processes</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Limitations</h2>
+  <ul class="prose">
+    <li><strong>Optimistic water planning.</strong> The Tasmanian and Snowy plan knows the year's weather and
+      breakdowns, so dams save water for exactly the weeks that need it. Planning on expected conditions is next.</li>
+    <li><strong>Gas under-runs.</strong> Dispatch on short-run cost leaves gas-powered generation below what the NEM
+      burns today, so gas limits bite less than they would. Only South Australia's system strength requirement is
+      modelled, as a lower bound.</li>
+    <li><strong>Few breakdown draws.</strong> Two per weather year and demand level, so small EUE values carry wide
+      sampling error. No long-duration outages and no network limits inside regions.</li>
+    <li><strong>How a shortfall is shared</strong> between neighbouring regions is arbitrary: the model minimises
+      total unserved energy.</li>
+  </ul>
+
+  <div class="links">
+    <a href="https://github.com/toddneve-1/nem-analytics/tree/main/projects/market-model">README and code</a>
+    <a href="https://github.com/toddneve-1/nem-analytics/blob/main/projects/market-model/docs/design_notes.md">Design notes</a>
+    <a href="https://github.com/toddneve-1/nem-analytics/blob/main/projects/market-model/docs/reproduce.md">Reproduce</a>
+    <a href="https://github.com/toddneve-1/nem-analytics/tree/main/projects/market-model/results">Results (CSV)</a>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p>Inputs derived from AEMO's 2026 ISP Inputs, Assumptions and Scenarios workbook, ISP traces, 2026 ESOO and 2026
+      GSOO, © AEMO, used under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's
+      copyright permissions</a>, partly via the openISP data mirror. Not affiliated with or endorsed by AEMO.</p>
+    <p>Built {{built}} from commit <a href="https://github.com/toddneve-1/nem-analytics/commit/{{commit}}">{{commit}}</a>. Code: MIT licence.</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.16/dist/plot.umd.min.js"></script>
+<script src="market-model.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEM analytics</title>
+<meta name="description" content="Projects on Australia's National Electricity Market, built with public AEMO data and open-source tools: a reliability model with a gas coupling, and price forecasting for a grid battery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="common.js"></script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="./">NEM analytics</a>
+    <nav>
+      <a href="market-model.html">Reliability model</a>
+      <a href="price-spike.html">Price forecasting</a>
+      <a href="https://github.com/toddneve-1/nem-analytics">GitHub</a>
+      <button class="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="eyebrow">Australia's National Electricity Market</p>
+  <h1>Modelling the NEM with public data and open-source tools</h1>
+  <div class="prose">
+    <p class="lede">Two projects on the questions planners and traders ask: will there be enough
+      supply as coal closes, and what are price forecasts worth to a battery?</p>
+    <p class="muted">Each is built from AEMO's published data, with versioned inputs, fixed random seeds, tests and
+      design notes recording every assumption. The pages below lead with the results; the code and detail are one
+      click away on GitHub.</p>
+  </div>
+
+  <div class="cards">
+    <a class="card" href="market-model.html">
+      <p class="eyebrow" style="margin-bottom:6px">Reliability · PyPSA · HiGHS</p>
+      <h2>NEM market and reliability model</h2>
+      <p>A five-region hourly model of FY2028-29 built from the 2026 ISP inputs, with random breakdowns over 13 weather
+        years and a southern winter gas limit from the GSOO. It asks whether supply meets the reliability standard if
+        coal closes early and gas is tight.</p>
+      <div class="kpi">{{mm_sa_tight}} %</div>
+      <div class="kpi-label">South Australia's expected unserved energy with early coal exit and tight gas, {{mm_sa_tight_x}} times the standard</div>
+      <span class="go">Read the findings →</span>
+    </a>
+    <a class="card" href="price-spike.html">
+      <p class="eyebrow" style="margin-bottom:6px">Forecasting · LightGBM · Optimisation</p>
+      <h2>Price spike forecasting and battery dispatch</h2>
+      <p>Probabilistic 5-minute price forecasts for Victoria, 30 minutes to 4 hours ahead, and a 100 MW / 200 MWh
+        battery that bids on them, evaluated walk-forward over ten quarters.</p>
+      <div class="kpi">+${{ps_ahead_m}}m</div>
+      <div class="kpi-label">Net revenue ahead of a fixed daily schedule over {{ps_days}} days ({{ps_capture}} % of the perfect-foresight maximum)</div>
+      <span class="go">Read the findings →</span>
+    </a>
+  </div>
+
+  <div class="prose">
+    <h2 style="margin-top:24px">How it is built</h2>
+    <ul>
+      <li><strong>Python 3.11+</strong>, one <a href="https://docs.astral.sh/uv/">uv</a> workspace, tests and lint in CI for each project.</li>
+      <li><strong>Reliability model:</strong> <a href="https://pypsa.org/">PyPSA</a> with the open-source <a href="https://highs.dev/">HiGHS</a> solver, inputs parsed with openISP's workbook and trace parsers.</li>
+      <li><strong>Forecasting:</strong> LightGBM quantile regression and classification, MLflow tracking, a linear programme for battery dispatch.</li>
+      <li><strong>This site</strong> is built by GitHub Actions from the committed results; headline numbers and charts are filled in from the results files at build time.</li>
+    </ul>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p>Data © AEMO, used under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's
+      copyright permissions</a>; not affiliated with or endorsed by AEMO. Weather data by Open-Meteo.com (CC BY 4.0).</p>
+    <p>Built {{built}} from commit <a href="https://github.com/toddneve-1/nem-analytics/commit/{{commit}}">{{commit}}</a>. Code: MIT licence.</p>
+  </div>
+</footer>
+</body>
+</html>
