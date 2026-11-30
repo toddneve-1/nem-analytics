@@ -346,3 +346,28 @@ def test_esoo_parser_keeps_columns_aligned(tmp_path):
     blanks = t.loc["Sensitivity with blanks"]
     assert list(blanks.index) == ["SA1"]  # the blank cells do not shift values across columns
     assert blanks.loc["SA1", "eue_pct"] == pytest.approx(1e-3)
+
+
+def test_minimum_synchronous_floor(cfg, tiny):
+    """Listed stations run at least the floor even when cheaper coal could cover demand, and
+    the floor drops to what they can produce when a breakdown leaves less available."""
+    import copy
+
+    cfg = copy.deepcopy(cfg)
+    cfg["dispatch"]["window_hours"] = 48
+    cfg["unit_commitment"] = {"enabled": False}
+    demand = tiny["demand"].assign(NSW1=400.0, VIC1=0.0)
+    available = pd.DataFrame(1.0, index=tiny["idx"], columns=tiny["units"]["unit_id"])
+    available.loc[tiny["idx"][24:], "GASN"] = 0.5  # 150 MW available on day 2
+    cfg["minimum_synchronous"] = None
+    n = build_network(tiny["units"], tiny["ics"], demand, tiny["cf"], cfg, available)
+    solve(n, cfg)
+    assert n.generators_t.p["NSW1 GASN ocgt"].max() < 1e-6  # coal covers demand
+
+    cfg["minimum_synchronous"] = {"NSW1": {"stations": ["GASN"], "min_mw": 200}}
+    n = build_network(tiny["units"], tiny["ics"], demand, tiny["cf"], cfg, available)
+    solve(n, cfg)
+    gas = n.generators_t.p["NSW1 GASN ocgt"]
+    assert np.allclose(gas.iloc[:24], 200, atol=1e-6)
+    assert np.allclose(gas.iloc[24:], 150, atol=1e-6)
+    assert n.generators_t.p["NSW1 unserved"].sum() < 1e-6

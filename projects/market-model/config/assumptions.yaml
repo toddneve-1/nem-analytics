@@ -71,6 +71,21 @@ gas:
   # v0.1; to be calibrated against the GSOO peak-day supply-demand balance.
   tight_fraction: 0.5
 
+# Minimum synchronous generation for system strength. AEMO keeps a minimum of two large
+# synchronous generators online in South Australia at all times ("Reduction of Minimum
+# Synchronous Generators in South Australia", August 2025; one unit was found workable only in
+# favourable conditions, and a December 2025 review for the AER records the two-unit limit as not
+# yet relaxed). With Torrens Island B and Osborne closed, the large units left in 2028-29 are
+# Pelican Point's two gas turbines and Quarantine unit 5. The floor is two units at their
+# minimum stable level (Pelican Point GT: 60 MW each, workbook), so it is a lower bound: in
+# practice directed units often run above minimum. Each hour the floor is capped at what the
+# listed stations can produce (a breakdown can leave fewer units available). Other regions'
+# system strength is assumed met by coal, hydro and synchronous condensers.
+minimum_synchronous:
+  SA1:
+    stations: [Pelican Point, Quarantine]
+    min_mw: 120
+
 # Closures inside the study year. The workbook gives closure years only; a unit closing in
 # calendar 2029 counts as in service, so a date here switches it off from that day onwards.
 closure_dates:

@@ -313,6 +313,24 @@ def build_network(
     return n
 
 
+def minimum_synchronous_floor(n: pypsa.Network, cfg: dict) -> dict:
+    """For each region in ``cfg['minimum_synchronous']``: the generators of the listed stations
+    and the hourly floor on their combined output (MW), capped at what they can produce that
+    hour."""
+    out = {}
+    for region, spec in (cfg.get("minimum_synchronous") or {}).items():
+        names = tuple(f"{region} {s} " for s in spec["stations"])
+        gens = n.generators.index[
+            (n.generators["bus"] == region) & n.generators.index.str.startswith(names)
+        ]
+        if len(gens) == 0:
+            continue
+        pmax = n.get_switchable_as_dense("Generator", "p_max_pu")[gens]
+        can = pmax.mul(n.generators.loc[gens, "p_nom"], axis=1).sum(axis=1)
+        out[region] = (gens, np.minimum(float(spec["min_mw"]), can))
+    return out
+
+
 def southern_gas_generators(n: pypsa.Network, regions: list[str]) -> pd.Index:
     g = n.generators
     return g.index[g["carrier"].isin(GAS_GROUPS) & g["bus"].isin(regions)]
@@ -439,6 +457,14 @@ def solve(n: pypsa.Network, cfg: dict, gas: GasConstraint | None = None) -> pyps
     def extra(n: pypsa.Network, sns: pd.Index) -> None:
         if gas:
             gas_cap(n, sns)
+        # Recomputed per call: the planning copy has its own (averaged) availability.
+        for region, (gens_r, floor_mw) in minimum_synchronous_floor(n, cfg).items():
+            p = n.model["Generator-p"]
+            dim = next(d for d in p.dims if d != "snapshot")
+            here = floor_mw.reindex(pd.DatetimeIndex(sns)).fillna(0.0)
+            lhs = p.sel({dim: list(gens_r), "snapshot": sns}).sum(dim)
+            rhs = xr.DataArray(here.to_numpy(), coords={"snapshot": sns}, dims="snapshot")
+            n.model.add_constraints(lhs >= rhs, name=f"minimum_synchronous_{region}")
         if len(seasonal):
             soc = n.model["StorageUnit-state_of_charge"]
             dim = next(d for d in soc.dims if d != "snapshot")
