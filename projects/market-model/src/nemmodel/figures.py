@@ -121,6 +121,14 @@ def draw_all(root: Path, results: Path) -> None:
     samples_chart(pd.read_csv(results / "runs.csv"), out / "unserved_by_sample.png")
 
 
+STORAGE_NAMES = {
+    "level_TAS1 tasmania hydro": "Tasmanian hydro",
+    "level_NSW1 snowy hydro": "Snowy (NSW side)",
+    "level_VIC1 snowy hydro": "Snowy (VIC side)",
+    "battery_level": "Batteries (all regions)",
+}
+
+
 def drivers_chart(drivers: pd.DataFrame, path: Path) -> None:
     """Unserved energy by weather year against the worst 3-day southern residual demand."""
     fig, ax = plt.subplots(figsize=(9, 4.6), dpi=200)
@@ -130,8 +138,15 @@ def drivers_chart(drivers: pd.DataFrame, path: Path) -> None:
         ax.scatter(x, y, s=46, color=COLOURS[case], edgecolor="white", linewidth=1.5,
                    label=LABELS[case], zorder=3)  # fmt: off
     tight = drivers["unserved_gwh_coal-early_gas-tight"]
-    for year, xi, yi in zip(drivers.index, x, tight, strict=True):
-        ax.annotate(str(year), (xi, yi), xytext=(5, 4), textcoords="offset points",
+    # Label the years with unserved energy; put a label on the left when a neighbour sits just
+    # to the right, so labels don't overlap.
+    pts = sorted(zip(x, tight, drivers.index, strict=True))
+    for i, (xi, yi, year) in enumerate(pts):
+        if yi < 5:
+            continue
+        crowded = any(0 < xj - xi < 0.2 and abs(yj - yi) < 15 for xj, yj, _ in pts[i + 1 :])
+        ax.annotate(str(year), (xi, yi), xytext=(-5 if crowded else 5, 4),
+                    textcoords="offset points", ha="right" if crowded else "left",
                     fontsize=7, color=MUTED)  # fmt: off
     ax.set_xlabel("Worst 3-day average of southern demand minus wind and solar, May-August (GW)",
                   color=TEXT)  # fmt: off
@@ -173,7 +188,7 @@ def event_chart(hourly: pd.DataFrame, start, end, title: str, path: Path) -> Non
     palette = [COLOURS["coal-workbook_gas-unconstrained"], COLOURS["coal-early_gas-unconstrained"],
                COLOURS["coal-early_gas-tight"], MUTED]  # fmt: off
     for col, colour in zip(levels, palette, strict=False):
-        name = col.removeprefix("level_").replace("battery_level", "Batteries (all regions)")
+        name = STORAGE_NAMES.get(col, col.removeprefix("level_"))
         bottom.plot(h.index, h[col] * 100, color=colour, linewidth=1.6, label=name)
     bottom.set_ylabel("Storage level (%)", color=TEXT)
     bottom.set_ylim(0, 100)
